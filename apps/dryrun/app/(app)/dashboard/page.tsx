@@ -82,7 +82,7 @@ export default function Overview() {
             </div>
           </div>
           <p className="muted small" style={{ margin: '12px 0 0' }}>
-            Sample SaaS with 4 billing bugs planted in it.{' '}
+            A sample SaaS that bills through Stripe.{' '}
             <a className="link" href={account.targetUrl} target="_blank" rel="noreferrer">Open admin ↗</a>
           </p>
         </div>

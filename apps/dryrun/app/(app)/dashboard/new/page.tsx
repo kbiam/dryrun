@@ -91,7 +91,7 @@ export default function NewRun() {
             <input value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} aria-label="App URL" />
             <div className="muted small" style={{ marginTop: 6 }}>
               {isAcme
-                ? 'Acme, the sample app with 4 planted billing bugs. Replace the URL to test your own app.'
+                ? 'Acme, a sample SaaS that bills through Stripe. Replace the URL to test your own app.'
                 : 'Your app must accept Stripe webhooks at /api/webhook and answer GET /dryrun/access.'}
             </div>
           </div>

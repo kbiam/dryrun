@@ -10,11 +10,11 @@ type State = {
   dryrunUrl: string
 }
 
-const BUGS = [
-  { bug: 'Counts a retried webhook twice, so credits double', fix: 'Claims each event id once' },
-  { bug: 'Trusts webhook order, so a stale event overwrites the status', fix: 'Re-reads the subscription from Stripe' },
-  { bug: 'Keeps access when a payment fails (past_due)', fix: 'Only active and trialing get access' },
-  { bug: 'LAUNCH50 is set to "forever" in Stripe, not 3 months', fix: 'LAUNCH50 lasts 3 months' },
+const CHANGES = [
+  'Each Stripe event is processed once, even when Stripe sends it twice',
+  'Subscription status is read from Stripe, so a late, older event can’t overwrite it',
+  'Customers whose payment failed lose access until they pay',
+  'LAUNCH50 ends after 3 months, as the pricing page promises',
 ]
 
 export default function Admin() {
@@ -49,31 +49,36 @@ export default function Admin() {
       <div className="card">
         <div className="row spread">
           <div>
-            <h2>Billing code</h2>
+            <div className="row" style={{ gap: 8 }}>
+              <h2 style={{ margin: 0 }}>Billing code</h2>
+              <span className={`pill ${buggy ? 'plain' : 'pass'}`}>{buggy ? 'v1.0 · live' : 'v1.1 · live'}</span>
+            </div>
             <span className="muted small">
               {buggy
-                ? 'Shipped with 4 bugs that real teams have shipped. DryRun should find all of them.'
-                : 'The fixed version. Run DryRun again and every check should pass.'}
+                ? 'Turns Stripe webhooks into credits and access. It passes Acme’s own tests. Run DryRun to see how it holds up over months of real billing.'
+                : 'Fixes from DryRun’s report are live. Run DryRun again to confirm every billing rule holds.'}
             </span>
           </div>
-          <div className="row">
-            <span className={`pill ${buggy ? 'fail' : 'pass'}`}>{buggy ? '4 bugs live' : 'Fixed'}</span>
-            <button className="primary" onClick={() => post('/api/mode', { mode: buggy ? 'fixed' : 'buggy' })}>
-              {buggy ? 'Ship the fix' : 'Put the bugs back'}
-            </button>
-            <button className="secondary" onClick={() => post('/api/reset')}>Reset data</button>
-          </div>
+          {buggy && (
+            <button className="primary" onClick={() => post('/api/mode', { mode: 'fixed' })}>Deploy v1.1</button>
+          )}
         </div>
-        <table style={{ marginTop: 12 }}>
-          <tbody>
-            {BUGS.map((b) => (
-              <tr key={b.bug}>
-                <td style={{ width: 28 }}><span className={`dot ${buggy ? 'fail' : 'pass'}`} /></td>
-                <td>{buggy ? b.bug : b.fix}</td>
-              </tr>
+
+        {!buggy && (
+          <div className="changelog">
+            <div className="label">What changed in v1.1</div>
+            {CHANGES.map((change) => (
+              <div key={change}><span className="check">✓</span>{change}</div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        )}
+
+        <div className="card-foot small">
+          {!buggy && (
+            <button className="link" onClick={() => post('/api/mode', { mode: 'buggy' })}>Roll back to v1.0</button>
+          )}
+          <button className="link muted-link" onClick={() => post('/api/reset')}>Clear customers and log</button>
+        </div>
       </div>
 
       <div className="card">

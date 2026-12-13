@@ -202,7 +202,7 @@ export default function RunPage() {
               <h2>Next: fix the bugs and run again</h2>
               <ol>
                 <li>Read each finding below. It says what broke and how to fix it.</li>
-                <li>Ship the fix in your app. For Acme, open its admin and click <b>Ship the fix</b>.</li>
+                <li>Ship the fix in your app. For Acme, open its admin and click <b>Deploy v1.1</b>.</li>
                 <li>Run the same scenarios again. Every check should pass.</li>
               </ol>
             </div>

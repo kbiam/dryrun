@@ -134,7 +134,7 @@ export default function Home() {
           </div>
           <p className="muted small" style={{ marginTop: 16 }}>
             Runs in a Stripe sandbox. Pay with test card <span className="mono">4242 4242 4242 4242</span>, then try it on
-            Acme, our sample app with 4 planted bugs.
+            Acme, our sample SaaS.
           </p>
         </div>
         <Stage />

@@ -412,3 +412,10 @@ details summary:hover { color: var(--text); }
   .app-main { padding: 24px 16px; }
   .sandbox { flex-direction: column; align-items: flex-start; }
 }
+
+.changelog { margin-top: 16px; border: 1px solid #bbf7d0; background: var(--pass-bg); border-radius: 10px; padding: 12px 14px; }
+.changelog > div:not(.label) { display: flex; gap: 10px; font-size: 14px; padding: 4px 0; }
+.changelog .label { color: var(--pass); margin-bottom: 6px; }
+.changelog .check { color: var(--pass); font-weight: 600; }
+.card-foot { display: flex; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.muted-link { color: var(--muted); }
