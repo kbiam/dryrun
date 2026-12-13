@@ -1,0 +1,93 @@
+import Database from 'better-sqlite3'
+import path from 'node:path'
+
+export type Account = {
+  id: string
+  email: string | null
+  stripe_customer_id: string | null
+  subscription_id: string | null
+  status: 'pending' | 'active' | 'locked' | 'canceled'
+}
+
+export type Run = {
+  id: string
+  account_id: string | null
+  target_url: string
+  spec: string
+  status: 'pending' | 'running' | 'done' | 'failed'
+  error: string | null
+  created_at: number
+}
+
+export type Result = {
+  id: number
+  run_id: string
+  scenario: string
+  step: number
+  check_name: string
+  expected: string
+  actual: string
+  pass: number
+  detail: string | null
+}
+
+const globalForDb = globalThis as unknown as { dryrunDb?: Database.Database }
+
+function open() {
+  const db = new Database(process.env.DRYRUN_DB ?? path.join(process.cwd(), 'dryrun.db'))
+  db.pragma('journal_mode = WAL')
+  db.pragma('busy_timeout = 5000')
+  db.exec(`
+    create table if not exists accounts (
+      id text primary key,
+      email text,
+      stripe_customer_id text,
+      subscription_id text,
+      status text not null default 'pending',
+      created_at integer not null
+    );
+    create table if not exists runs (
+      id text primary key,
+      account_id text,
+      target_url text not null,
+      spec text not null,
+      status text not null default 'pending',
+      error text,
+      created_at integer not null
+    );
+    create table if not exists results (
+      id integer primary key autoincrement,
+      run_id text not null,
+      scenario text not null,
+      step integer not null,
+      check_name text not null,
+      expected text not null,
+      actual text not null,
+      pass integer not null,
+      detail text
+    );
+    create table if not exists chaos_rules (
+      customer_id text primary key,
+      mode text not null,
+      target_url text not null
+    );
+    create table if not exists chaos_last_sub_event (
+      customer_id text primary key,
+      payload text not null
+    );
+    create table if not exists chaos_log (
+      id integer primary key autoincrement,
+      customer_id text not null,
+      event_id text not null,
+      type text not null,
+      action text not null
+    );
+    create table if not exists processed_events (
+      event_id text primary key
+    );
+  `)
+  return db
+}
+
+export const db = globalForDb.dryrunDb ?? open()
+globalForDb.dryrunDb = db

@@ -1,0 +1,18 @@
+{
+  "name": "dryrun-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n dryrun,acme -c blue,green \"npm run dev -w dryrun\" \"npm run dev -w acme\"",
+    "setup": "npm run setup -w dryrun",
+    "listen:chaos": "npm run listen:chaos -w dryrun",
+    "listen:billing": "npm run listen:billing -w dryrun",
+    "cleanup": "npm run cleanup -w dryrun",
+    "build": "npm run build -w dryrun && npm run build -w acme"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  }
+}

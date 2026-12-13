@@ -1,0 +1,30 @@
+{
+  "name": "dryrun",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "setup": "tsx --env-file=.env.local scripts/setup-stripe.ts",
+    "cleanup": "tsx --env-file=.env.local scripts/cleanup.ts",
+    "listen:chaos": "node --env-file=.env.local scripts/listen.mjs chaos",
+    "listen:billing": "node --env-file=.env.local scripts/listen.mjs billing",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.2.0",
+    "next": "^15.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "stripe": "^18.4.0",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0"
+  }
+}
