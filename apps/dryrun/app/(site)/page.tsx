@@ -127,14 +127,11 @@ export default function Home() {
             decision against what you promised customers.
           </p>
           <div className="row">
-            <form action="/api/checkout" method="post">
-              <button className="big primary" type="submit">Start testing</button>
-            </form>
-            <Link href="/dashboard" className="button secondary big">Open dashboard</Link>
+            <Link href="/dashboard" className="button big primary">Get started →</Link>
+            <Link href="#how" className="button secondary big">How it works</Link>
           </div>
           <p className="muted small" style={{ marginTop: 16 }}>
-            Runs in a Stripe sandbox. Pay with test card <span className="mono">4242 4242 4242 4242</span>, then try it on
-            Acme, our sample SaaS.
+            Everything runs in a Stripe sandbox, so no real money moves. Try it on Acme, our sample SaaS.
           </p>
         </div>
         <Stage />
@@ -188,9 +185,7 @@ export default function Home() {
               </tbody>
             </table>
           </div>
-          <form action="/api/checkout" method="post">
-            <button className="primary big" type="submit">Start testing</button>
-          </form>
+          <Link href="/dashboard" className="button primary big">Get started →</Link>
         </div>
       </section>
     </>

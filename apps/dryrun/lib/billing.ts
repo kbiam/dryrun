@@ -11,7 +11,7 @@ export async function createCheckout(accountId: string) {
     billing_address_collection: 'required',
     line_items: [{ price: env('DRYRUN_BASE_PRICE_ID'), quantity: 1 }, { price: env('DRYRUN_MRR_PRICE_ID') }],
     success_url: `${appUrl}/dashboard?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${appUrl}/`,
+    cancel_url: `${appUrl}/dashboard`,
   })
 }
 

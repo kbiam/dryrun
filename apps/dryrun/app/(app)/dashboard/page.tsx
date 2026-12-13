@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ActivateCard, ago, useAccount } from '../account'
+import { type AccountState, ago, useAccount } from '../account'
 
 type RunRow = {
   id: string
@@ -21,6 +21,63 @@ const HOW = [
   { title: 'Check them against Stripe', body: 'DryRun reads your prices and coupons and flags anything that contradicts the rules.' },
   { title: 'Fast-forward and verify', body: 'Test customers live through months of billing in minutes, with messy webhooks. Every step is checked.' },
 ]
+
+function Setup({ account, hasRuns }: { account: AccountState; hasRuns: boolean }) {
+  const activated = account.canRun || account.status === 'dev'
+  if (activated && hasRuns) return null
+  const locked = account.status === 'locked'
+
+  const steps = [
+    {
+      done: activated,
+      title: locked ? 'Fix your payment' : 'Activate your workspace',
+      body: (
+        <>
+          $49/month plus 0.1% of MRR above $10k. This is a Stripe sandbox, so pay with test card{' '}
+          <b className="mono">4242 4242 4242 4242</b>, any future date and any CVC.
+        </>
+      ),
+      action: !activated && (
+        <form action={locked ? '/api/portal' : '/api/checkout'} method="post">
+          <button className="primary" type="submit">{locked ? 'Update card' : 'Activate'}</button>
+        </form>
+      ),
+    },
+    {
+      done: hasRuns,
+      title: 'Run your first test',
+      body: 'Test Acme, our sample SaaS, or your own app. Takes about 3 minutes.',
+      action: activated && !hasRuns && <Link href="/dashboard/new" className="button primary">New test run</Link>,
+    },
+    {
+      done: account.revenueConnected,
+      title: 'Connect your revenue',
+      optional: true,
+      body: 'Sets your price from your MRR, using a read-only Stripe key we never store.',
+      action: activated && !account.revenueConnected && <Link href="/dashboard/billing" className="button secondary">Connect</Link>,
+    },
+  ]
+
+  return (
+    <div className="card setup">
+      <div className="row spread">
+        <h2>Get set up</h2>
+        <span className="muted small">{steps.filter((s) => s.done).length} of {steps.length} done</span>
+      </div>
+      {steps.map((step) => (
+        <div className={`setup-step ${step.done ? 'done' : ''}`} key={step.title}>
+          <span className="setup-check">{step.done ? '✓' : ''}</span>
+          <div>
+            <b>{step.title}</b>
+            {step.optional && <span className="muted small"> · optional</span>}
+            <div className="muted small">{step.body}</div>
+          </div>
+          <div>{step.action}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function Verdict({ run }: { run: RunRow }) {
   if (run.status === 'failed') return <span className="pill fail">Run failed</span>
@@ -58,6 +115,7 @@ export default function Overview() {
   if (!account || !runs) return <p className="muted">Loading…</p>
 
   const last = runs[0]
+  const activated = account.canRun || account.status === 'dev'
 
   return (
     <>
@@ -66,10 +124,10 @@ export default function Overview() {
           <h1 className="page-title">Overview</h1>
           <span className="muted">Billing tests for the apps your team ships on Stripe.</span>
         </div>
-        <Link href="/dashboard/new" className="button primary">New test run</Link>
+        <Link href="/dashboard/new" className={`button ${activated ? 'primary' : 'secondary'}`}>New test run</Link>
       </div>
 
-      <ActivateCard account={account} />
+      <Setup account={account} hasRuns={runs.length > 0} />
 
       <div className="grid-3">
         <div className="card">
@@ -129,7 +187,9 @@ export default function Overview() {
               </div>
             ))}
           </div>
-          <Link href="/dashboard/new" className="button primary" style={{ marginTop: 20 }}>Start your first run</Link>
+          {activated && (
+            <Link href="/dashboard/new" className="button primary" style={{ marginTop: 20 }}>Start your first run</Link>
+          )}
         </div>
       ) : (
         <div className="card flush">

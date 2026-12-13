@@ -9,6 +9,7 @@ export async function GET() {
     email: account?.email ?? null,
     canRun: canRun(account),
     hasBilling: Boolean(account?.stripe_customer_id),
+    revenueConnected: Boolean(account?.mrr_measured_at),
     targetUrl: process.env.TARGET_APP_URL ?? 'http://localhost:3001',
   })
 }

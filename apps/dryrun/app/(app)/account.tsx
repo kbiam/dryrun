@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-export type AccountState = { status: string; email: string | null; canRun: boolean; hasBilling: boolean; targetUrl: string }
+export type AccountState = {
+  status: string
+  email: string | null
+  canRun: boolean
+  hasBilling: boolean
+  revenueConnected: boolean
+  targetUrl: string
+}
 
 export const STATUS_LABEL: Record<string, string> = {
   active: 'Active',

@@ -422,3 +422,10 @@ details summary:hover { color: var(--text); }
 
 .connect { margin-top: 16px; padding: 14px 16px; border: 1px dashed var(--border-strong); border-radius: 10px; display: flex; flex-direction: column; gap: 10px; }
 .connect ol { margin: 6px 0 0; padding-left: 18px; }
+
+.setup { border-color: #bfd3fb; }
+.setup-step { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--border); }
+.setup-step:first-of-type { margin-top: 12px; }
+.setup-check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border-strong); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; }
+.setup-step.done .setup-check { background: var(--pass); border-color: var(--pass); }
+.setup-step.done b { color: var(--muted); text-decoration: line-through; }

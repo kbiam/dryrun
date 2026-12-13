@@ -12,7 +12,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           <div className="links">
             <Link href="/#how">How it works</Link>
             <Link href="/#pricing">Pricing</Link>
-            <Link href="/dashboard" className="nav-cta">Open app</Link>
+            <Link href="/dashboard" className="nav-cta">Get started</Link>
           </div>
         </nav>
       </header>
