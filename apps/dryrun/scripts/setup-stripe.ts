@@ -32,15 +32,15 @@ async function setupTarget() {
 
 async function setupDryRun() {
   const stripe = new Stripe(env('DRYRUN_STRIPE_SECRET_KEY'))
-  const eventName = process.env.DRYRUN_METER_EVENT ?? 'simulated_customer_months'
+  const eventName = process.env.DRYRUN_MRR_METER_EVENT ?? 'protected_mrr'
 
   const meters = await stripe.billing.meters.list({ status: 'active', limit: 100 })
   const meter =
     meters.data.find((m) => m.event_name === eventName) ??
     (await stripe.billing.meters.create({
-      display_name: 'Simulated customer-months',
+      display_name: 'Protected MRR (USD)',
       event_name: eventName,
-      default_aggregation: { formula: 'sum' },
+      default_aggregation: { formula: 'last' },
       customer_mapping: { type: 'by_id', event_payload_key: 'stripe_customer_id' },
       value_settings: { event_payload_key: 'value' },
     }))
@@ -55,26 +55,29 @@ async function setupDryRun() {
     })
   )
 
-  const metered = await priceByLookup(stripe, 'dryrun_customer_months', () =>
+  const revenue = await priceByLookup(stripe, 'dryrun_mrr_fee', () =>
     stripe.prices.create({
-      lookup_key: 'dryrun_customer_months',
-      product_data: { name: 'DryRun simulated customer-months' },
+      lookup_key: 'dryrun_mrr_fee',
+      product_data: { name: 'DryRun revenue fee (0.1% of MRR above $10k)' },
       currency: 'usd',
       billing_scheme: 'tiered',
       tiers_mode: 'graduated',
       tiers: [
-        { up_to: 100, unit_amount: 0 },
-        { up_to: 'inf', unit_amount: 5 },
+        { up_to: 10000, unit_amount: 0 },
+        { up_to: 'inf', unit_amount_decimal: '0.1' },
       ],
       recurring: { interval: 'month', usage_type: 'metered', meter: meter.id },
     })
   )
 
-  return { DRYRUN_BASE_PRICE_ID: base.id, DRYRUN_METERED_PRICE_ID: metered.id }
+  return { DRYRUN_BASE_PRICE_ID: base.id, DRYRUN_MRR_PRICE_ID: revenue.id }
 }
 
 async function setupPortal() {
   const stripe = new Stripe(env('DRYRUN_STRIPE_SECRET_KEY'))
+  const existing = await stripe.billingPortal.configurations.list({ active: true, limit: 100 })
+  const saved = existing.data.find((c) => c.business_profile.headline === 'DryRun billing')
+  if (saved) return { DRYRUN_PORTAL_CONFIG_ID: saved.id }
   const configuration = await stripe.billingPortal.configurations.create({
     business_profile: { headline: 'DryRun billing' },
     features: {

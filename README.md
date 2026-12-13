@@ -22,7 +22,7 @@ Indian Stripe accounts need a name and address on every customer for cross-borde
 
 ## Demo
 
-1. Sign up on DryRun and pay with `4242 4242 4242 4242`. The dashboard shows the plan, the $20 usage credit and Stripe's preview of the next invoice.
+1. Sign up on DryRun and pay with `4242 4242 4242 4242`. The dashboard shows the plan, the $20 credit and Stripe's preview of the next invoice.
 2. Paste `http://localhost:3001/pricing` and click **Draft promise with AI**. Then click **Build scenarios from Stripe**, which flags that LAUNCH50 lasts forever in Stripe but 3 months on the pricing page.
 3. Click **Run tests**. Four scenarios break: the coupon bills $10 instead of $20 in month 4, a duplicate webhook doubles credits, a stale event overwrites the status, and a failed card keeps access.
 4. Click **Ship the fix** in Acme and run again. All checks pass.
@@ -30,4 +30,4 @@ Indian Stripe accounts need a name and address on every customer for cross-borde
 
 ## Stripe features used
 
-Test Clocks, Customers, PaymentMethods, Subscriptions, Invoices, Coupons and Promotion Codes, webhook signatures, Checkout, Billing Meters with a tiered metered price, Credit Grants, invoice preview, credit balance summary, Customer Portal and webhook endpoints.
+Test Clocks, Customers, PaymentMethods, Subscriptions, Invoices, Coupons and Promotion Codes, webhook signatures, Checkout, Billing Meters with a tiered 0.1%-of-MRR price, restricted API keys for read-only MRR measurement, Credit Grants, invoice preview, credit balance summary, Customer Portal and webhook endpoints.

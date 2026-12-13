@@ -171,20 +171,26 @@ export default function Home() {
       </section>
 
       <section className="section" id="pricing">
+        <h2 className="section-title">Pricing that grows with you</h2>
+        <p className="muted section-sub">Billing risk grows with revenue, so DryRun does too. Unlimited runs on every plan.</p>
         <div className="card price">
           <div>
-            <h2>One plan, billed by usage</h2>
+            <h2>$49/month + 0.1% of MRR above $10k</h2>
             <p className="muted" style={{ margin: '4px 0 0' }}>
-              100 simulated customer-months included, then $0.05 each. One customer-month is one test customer billed
-              for one month. Every new account gets $20 of usage credit.
+              Connect your revenue with a read-only Stripe key. We measure MRR, never store the key, and Stripe bills the fee
+              automatically. New workspaces get $20 of credit.
             </p>
+            <table className="small" style={{ marginTop: 16, maxWidth: 420 }}>
+              <tbody>
+                <tr><td>Under $10k MRR</td><td className="mono right">$49</td></tr>
+                <tr><td>$100k MRR</td><td className="mono right">$139</td></tr>
+                <tr><td>$1M MRR</td><td className="mono right">$1,039</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div className="row">
-            <b>$49<span className="muted small" style={{ letterSpacing: 0, fontWeight: 400 }}> /month</span></b>
-            <form action="/api/checkout" method="post">
-              <button className="primary big" type="submit">Start testing</button>
-            </form>
-          </div>
+          <form action="/api/checkout" method="post">
+            <button className="primary big" type="submit">Start testing</button>
+          </form>
         </div>
       </section>
     </>

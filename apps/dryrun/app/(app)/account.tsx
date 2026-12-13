@@ -13,7 +13,8 @@ export const STATUS_LABEL: Record<string, string> = {
   dev: 'Dev mode',
 }
 
-export const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
+export const money = (cents: number) =>
+  (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: cents % 100 ? 2 : 0 })
 export const date = (seconds: number | null) =>
   seconds ? new Date(seconds * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''
 export const ago = (ms: number) => {
@@ -45,7 +46,7 @@ export function ActivateCard({ account }: { account: AccountState }) {
       <div>
         <h2>{locked ? 'Your last payment failed' : 'Activate your workspace to run tests'}</h2>
         <span className="muted small">
-          {locked ? 'Runs are paused until the open invoice is paid. ' : '$49/month with $20 of usage credit. '}
+          {locked ? 'Runs are paused until the open invoice is paid. ' : '$49/month plus 0.1% of MRR above $10k, with $20 of credit. '}
           This is a Stripe sandbox: pay with test card <b className="mono">4242 4242 4242 4242</b>, any future date and any
           CVC.
         </span>

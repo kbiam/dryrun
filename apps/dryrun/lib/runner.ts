@@ -4,7 +4,6 @@ import { env } from './env'
 import { expectedAt } from './oracle'
 import { parseSpec, type Scenario, type Spec } from './spec'
 import { targetStripe } from './stripe'
-import { reportUsage } from './billing'
 import { linkCustomer, trace } from './trace'
 
 const SETTLE_MS = Number(process.env.SETTLE_MS ?? 6000)
@@ -190,7 +189,4 @@ export async function executeRun(runId: string) {
       })
     )
   )
-
-  const customerMonths = spec.scenarios.reduce((sum, s) => sum + s.months, 0)
-  await reportUsage(run.account_id, customerMonths)
 }

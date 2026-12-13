@@ -419,3 +419,6 @@ details summary:hover { color: var(--text); }
 .changelog .check { color: var(--pass); font-weight: 600; }
 .card-foot { display: flex; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .muted-link { color: var(--muted); }
+
+.connect { margin-top: 16px; padding: 14px 16px; border: 1px dashed var(--border-strong); border-radius: 10px; display: flex; flex-direction: column; gap: 10px; }
+.connect ol { margin: 6px 0 0; padding-left: 18px; }

@@ -3,25 +3,13 @@ import { db, type Account } from './db'
 import { env } from './env'
 import { billingStripe, customerOf } from './stripe'
 
-const meterEvent = () => process.env.DRYRUN_METER_EVENT ?? 'simulated_customer_months'
-
-export async function reportUsage(accountId: string | null, customerMonths: number) {
-  if (!accountId) return
-  const account = db.prepare('select * from accounts where id = ?').get(accountId) as Account | undefined
-  if (!account?.stripe_customer_id) return
-  await billingStripe().billing.meterEvents.create({
-    event_name: meterEvent(),
-    payload: { stripe_customer_id: account.stripe_customer_id, value: String(customerMonths) },
-  })
-}
-
 export async function createCheckout(accountId: string) {
   const appUrl = env('APP_URL')
   return billingStripe().checkout.sessions.create({
     mode: 'subscription',
     client_reference_id: accountId,
     billing_address_collection: 'required',
-    line_items: [{ price: env('DRYRUN_BASE_PRICE_ID'), quantity: 1 }, { price: env('DRYRUN_METERED_PRICE_ID') }],
+    line_items: [{ price: env('DRYRUN_BASE_PRICE_ID'), quantity: 1 }, { price: env('DRYRUN_MRR_PRICE_ID') }],
     success_url: `${appUrl}/dashboard?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${appUrl}/`,
   })
@@ -72,6 +60,9 @@ export async function billingOverview(account: Account) {
         }
       : null,
     creditLeft: credit?.balances[0]?.available_balance.monetary?.value ?? 0,
+    revenue: account.mrr_measured_at
+      ? { mrrCents: account.mrr_cents ?? 0, subscriptions: account.mrr_subscriptions ?? 0, measuredAt: account.mrr_measured_at }
+      : null,
   }
 }
 

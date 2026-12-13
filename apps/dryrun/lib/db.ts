@@ -8,6 +8,9 @@ export type Account = {
   stripe_customer_id: string | null
   subscription_id: string | null
   status: 'pending' | 'active' | 'locked' | 'canceled'
+  mrr_cents: number | null
+  mrr_subscriptions: number | null
+  mrr_measured_at: number | null
 }
 
 export type Run = {
@@ -106,6 +109,10 @@ function open() {
     );
     create index if not exists run_events_run on run_events (run_id, id);
   `)
+  const columns = (db.prepare('pragma table_info(accounts)').all() as { name: string }[]).map((c) => c.name)
+  for (const column of ['mrr_cents', 'mrr_subscriptions', 'mrr_measured_at']) {
+    if (!columns.includes(column)) db.exec(`alter table accounts add column ${column} integer`)
+  }
   return db
 }
 

@@ -11,7 +11,7 @@ Billing bugs need time (trials ending, renewals, coupons expiring) and mess (ret
 
 Stripe documents both behaviours. The bugs shipped anyway because nothing tested them.
 
-**Customer:** small SaaS teams on Stripe Billing. **Price:** $49/month with 100 simulated customer-months included, then $0.05 each, plus a $20 usage credit at signup.
+**Customer:** small SaaS teams on Stripe Billing. **Price:** $49/month plus 0.1% of MRR above $10k, measured from a read-only Stripe key and billed through a Stripe meter, plus $20 of credit at signup.
 
 ## How it works
 
