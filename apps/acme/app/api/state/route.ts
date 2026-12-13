@@ -10,5 +10,5 @@ export async function GET() {
     hasAccess: hasAccess(u.status),
   }))
   const events = db.prepare('select * from event_log order by id desc limit 30').all()
-  return NextResponse.json({ mode: getMode(), users, events })
+  return NextResponse.json({ mode: getMode(), users, events, dryrunUrl: process.env.DRYRUN_URL ?? 'http://localhost:3000' })
 }

@@ -7,7 +7,15 @@ type State = {
   mode: Mode
   users: (User & { hasAccess: boolean })[]
   events: { id: number; event_id: string; type: string; note: string }[]
+  dryrunUrl: string
 }
+
+const BUGS = [
+  { bug: 'Counts a retried webhook twice, so credits double', fix: 'Claims each event id once' },
+  { bug: 'Trusts webhook order, so a stale event overwrites the status', fix: 'Re-reads the subscription from Stripe' },
+  { bug: 'Keeps access when a payment fails (past_due)', fix: 'Only active and trialing get access' },
+  { bug: 'LAUNCH50 is set to "forever" in Stripe, not 3 months', fix: 'LAUNCH50 lasts 3 months' },
+]
 
 export default function Admin() {
   const [state, setState] = useState<State>()
@@ -26,31 +34,46 @@ export default function Admin() {
   }
 
   if (!state) return <p className="muted">Loading…</p>
+  const buggy = state.mode === 'buggy'
 
   return (
     <>
-      <div className="callout" style={{ marginBottom: 16 }}>
-        Acme is a sample SaaS that DryRun tests in the demo. It bills $20/month through Stripe and handles webhooks
-        the way many real apps do, bugs included.
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Acme admin</h1>
+          <span className="muted">A sample SaaS that DryRun tests. It bills $20/month through Stripe.</span>
+        </div>
+        <a className="button secondary" href={`${state.dryrunUrl}/dashboard`}>Back to DryRun →</a>
       </div>
+
       <div className="card">
         <div className="row spread">
           <div>
-            <h2>Webhook handler</h2>
-            <span className="muted">
-              {state.mode === 'buggy'
-                ? 'No event-id dedup, trusts event order, lets past_due users in, and LAUNCH50 is set to forever in Stripe.'
-                : 'Claims each event id once, re-reads the subscription from Stripe, only active and trialing get access, LAUNCH50 lasts 3 months.'}
+            <h2>Billing code</h2>
+            <span className="muted small">
+              {buggy
+                ? 'Shipped with 4 bugs that real teams have shipped. DryRun should find all of them.'
+                : 'The fixed version. Run DryRun again and every check should pass.'}
             </span>
           </div>
           <div className="row">
-            <span className={`pill ${state.mode === 'buggy' ? 'fail' : 'pass'}`}>{state.mode === 'buggy' ? 'Buggy' : 'Fixed'}</span>
-            <button className="primary" onClick={() => post('/api/mode', { mode: state.mode === 'buggy' ? 'fixed' : 'buggy' })}>
-              {state.mode === 'buggy' ? 'Ship the fix' : 'Back to buggy'}
+            <span className={`pill ${buggy ? 'fail' : 'pass'}`}>{buggy ? '4 bugs live' : 'Fixed'}</span>
+            <button className="primary" onClick={() => post('/api/mode', { mode: buggy ? 'fixed' : 'buggy' })}>
+              {buggy ? 'Ship the fix' : 'Put the bugs back'}
             </button>
             <button className="secondary" onClick={() => post('/api/reset')}>Reset data</button>
           </div>
         </div>
+        <table style={{ marginTop: 12 }}>
+          <tbody>
+            {BUGS.map((b) => (
+              <tr key={b.bug}>
+                <td style={{ width: 28 }}><span className={`dot ${buggy ? 'fail' : 'pass'}`} /></td>
+                <td>{buggy ? b.bug : b.fix}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       <div className="card">

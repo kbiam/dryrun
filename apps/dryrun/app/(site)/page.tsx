@@ -132,7 +132,10 @@ export default function Home() {
             </form>
             <Link href="/dashboard" className="button secondary big">Open dashboard</Link>
           </div>
-          <p className="muted small" style={{ marginTop: 16 }}>Works with any Stripe sandbox. No test code to write.</p>
+          <p className="muted small" style={{ marginTop: 16 }}>
+            Runs in a Stripe sandbox. Pay with test card <span className="mono">4242 4242 4242 4242</span>, then try it on
+            Acme, our sample app with 4 planted bugs.
+          </p>
         </div>
         <Stage />
       </section>

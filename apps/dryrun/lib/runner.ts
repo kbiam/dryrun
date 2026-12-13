@@ -5,6 +5,7 @@ import { expectedAt } from './oracle'
 import { parseSpec, type Scenario, type Spec } from './spec'
 import { targetStripe } from './stripe'
 import { reportUsage } from './billing'
+import { linkCustomer, trace } from './trace'
 
 const SETTLE_MS = Number(process.env.SETTLE_MS ?? 6000)
 const DAY = 86400
@@ -13,6 +14,9 @@ const TEST_ADDRESS = { line1: '510 Townsend St', city: 'San Francisco', state: '
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
+const day = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const stepName = (step: number) => (step === 0 ? 'Signup' : `Month ${step}`)
 
 function stepTime(start: number, trialDays: number, step: number) {
   if (step === 0) return start
@@ -89,6 +93,14 @@ async function checkStep(run: Run, spec: Spec, scenario: Scenario, step: number,
 
   for (const [name, exp, act, pass] of checks) {
     insertResult.run(run.id, scenario.name, step, name, exp, act, pass ? 1 : 0, pass ? null : eventTrail(customerId, name))
+    if (!pass) trace(run.id, scenario.name, 'check', `${name}: expected ${exp}, got ${act}`, { tone: 'bad', detail: stepName(step) })
+  }
+  const passed = checks.filter((c) => c[3]).length
+  if (passed === checks.length) {
+    trace(run.id, scenario.name, 'check', `${stepName(step)}: all ${passed} checks passed`, {
+      tone: 'ok',
+      detail: `invoice ${money(latestAmount)} · status ${app.status} · ${app.credits} credits`,
+    })
   }
 }
 
@@ -109,11 +121,13 @@ async function runScenario(run: Run, spec: Spec, scenario: Scenario) {
     address: TEST_ADDRESS,
     metadata: { dryrun_run: run.id },
   })
+  linkCustomer(customer.id, run.id, scenario.name)
   db.prepare('insert or replace into chaos_rules (customer_id, mode, target_url) values (?, ?, ?)').run(
     customer.id,
     scenario.chaos,
     run.target_url
   )
+  trace(run.id, scenario.name, 'clock', `Test clock starts at ${day(start)}`, { simTime: start, detail: clock.id })
 
   const card = scenario.card === 'fails' ? 'pm_card_chargeCustomerFail' : 'pm_card_visa'
   const paymentMethod = await stripe.paymentMethods.attach(card, { customer: customer.id })
@@ -125,11 +139,23 @@ async function runScenario(run: Run, spec: Spec, scenario: Scenario) {
     discounts: scenario.coupon ? [{ promotion_code: await promotionCodeId(stripe, spec.coupon!.code) }] : undefined,
   })
 
+  trace(
+    run.id,
+    scenario.name,
+    'dryrun',
+    `Signed up a test customer: ${scenario.card === 'fails' ? 'card that gets declined' : 'card that works'}, ${spec.plan.trial_days}-day trial${scenario.coupon ? `, code ${spec.coupon!.code}` : ''}`,
+    { detail: customer.id }
+  )
+
   await sleep(SETTLE_MS)
   await checkStep(run, spec, scenario, 0, customer.id)
 
   for (let step = 1; step <= scenario.months; step++) {
     const target = stepTime(start, spec.plan.trial_days, step)
+    trace(run.id, scenario.name, 'clock', `Fast-forward to ${day(target)}`, {
+      simTime: target,
+      detail: step === 1 ? 'Trial ends, first renewal' : `Renewal ${step}`,
+    })
     await advanceClock(stripe, clock.id, target)
     await sleep(3000)
     await advanceClock(stripe, clock.id, target + INVOICE_GRACE)
@@ -160,6 +186,7 @@ export async function executeRun(runId: string) {
     spec.scenarios.map((scenario) =>
       runScenario(run, spec, scenario).catch((error: Error) => {
         insertResult.run(run.id, scenario.name, -1, 'Scenario crashed', 'runs to the end', error.message, 0, error.stack ?? null)
+        trace(run.id, scenario.name, 'check', `Scenario crashed: ${error.message}`, { tone: 'bad' })
       })
     )
   )

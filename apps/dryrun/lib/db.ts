@@ -88,6 +88,23 @@ function open() {
     create table if not exists processed_events (
       event_id text primary key
     );
+    create table if not exists scenario_customers (
+      customer_id text primary key,
+      run_id text not null,
+      scenario text not null
+    );
+    create table if not exists run_events (
+      id integer primary key autoincrement,
+      run_id text not null,
+      scenario text not null,
+      created_at integer not null,
+      actor text not null,
+      text text not null,
+      detail text,
+      tone text,
+      sim_time integer
+    );
+    create index if not exists run_events_run on run_events (run_id, id);
   `)
   return db
 }

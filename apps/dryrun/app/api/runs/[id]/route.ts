@@ -9,5 +9,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const results = db.prepare('select * from results where run_id = ? order by step, id').all(id) as Result[]
   const scenarios = parseSpec(run.spec).scenarios
-  return NextResponse.json({ run: { id: run.id, status: run.status, error: run.error }, scenarios, results })
+  return NextResponse.json({ run: { id: run.id, status: run.status, error: run.error, target: run.target_url, spec: run.spec }, scenarios, results })
 }

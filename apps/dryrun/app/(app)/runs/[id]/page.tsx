@@ -1,14 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { Fragment, useEffect, useState } from 'react'
 import type { Result } from '@/lib/db'
 import { explain } from '@/lib/explain'
+import { UnderTheHood } from './hood'
 import type { Scenario } from '@/lib/spec'
 
 type RunState = {
-  run: { id: string; status: string; error: string | null }
+  run: { id: string; status: string; error: string | null; target: string; spec: string }
   scenarios: Scenario[]
   results: Result[]
 }
@@ -121,7 +122,9 @@ function ScenarioCard({ scenario, rows, runDone }: { scenario: Scenario; rows: R
 
 export default function RunPage() {
   const { id } = useParams<{ id: string }>()
+  const router = useRouter()
   const [state, setState] = useState<RunState>()
+  const [restarting, setRestarting] = useState(false)
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
@@ -144,25 +147,47 @@ export default function RunPage() {
   const months = state.scenarios.reduce((sum, s) => sum + s.months, 0)
   const ordered = runDone ? [...broken, ...state.scenarios.filter((s) => !broken.includes(s))] : state.scenarios
   const percent = runDone ? 100 : Math.round(((finished + 0.15) / state.scenarios.length) * 100)
+  const host = new URL(state.run.target).host
+  const hood = <UnderTheHood runId={state.run.id} scenarios={state.scenarios} live={!runDone} host={host} />
+  const findings = ordered.map((scenario) => (
+    <ScenarioCard key={scenario.name} scenario={scenario} rows={rowsFor(scenario)} runDone={runDone} />
+  ))
+
+  async function runAgain() {
+    setRestarting(true)
+    const response = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ spec: state!.run.spec, targetUrl: state!.run.target }),
+    })
+    const body = await response.json()
+    setRestarting(false)
+    if (response.ok) router.push(`/runs/${body.id}`)
+  }
 
   return (
     <>
-      <div className="row spread">
+      <div className="crumbs small">
+        <Link href="/dashboard">Overview</Link> / <span className="mono">Run {state.run.id}</span>
+      </div>
+      <div className="page-head">
         <div>
-          <Link href="/dashboard" className="muted small">← Dashboard</Link>
-          <h1 className="page-title" style={{ marginTop: 6 }}>
+          <h1 className="page-title">
             {runDone
               ? broken.length
-                ? `${broken.length} of ${state.scenarios.length} scenarios broke`
-                : 'Every scenario kept the promise'
+                ? `${broken.length} of ${state.scenarios.length} scenarios broke a billing rule`
+                : 'Every scenario kept the billing rules'
               : 'Fast-forwarding Stripe…'}
           </h1>
-          <span className="muted">Run {state.run.id}</span>
+          <span className="muted">
+            {runDone
+              ? `${host} · ${months} customer-months simulated`
+              : `${state.scenarios.length} test customers, each on its own Stripe test clock, are living through ${months} months of billing. About 3 minutes.`}
+          </span>
         </div>
         <div className="stats">
           <div className="stat"><b>{passed}</b><span>checks passed</span></div>
           <div className="stat"><b style={{ color: state.results.length - passed ? 'var(--fail)' : undefined }}>{state.results.length - passed}</b><span>checks failed</span></div>
-          <div className="stat"><b>{months}</b><span>customer-months simulated</span></div>
         </div>
       </div>
 
@@ -170,9 +195,42 @@ export default function RunPage() {
 
       {state.run.error && <p className="error">{state.run.error}</p>}
 
-      {ordered.map((scenario) => (
-        <ScenarioCard key={scenario.name} scenario={scenario} rows={rowsFor(scenario)} runDone={runDone} />
-      ))}
+      {runDone && (
+        <div className={`card next ${broken.length ? '' : 'ok'}`}>
+          {broken.length ? (
+            <div>
+              <h2>Next: fix the bugs and run again</h2>
+              <ol>
+                <li>Read each finding below. It says what broke and how to fix it.</li>
+                <li>Ship the fix in your app. For Acme, open its admin and click <b>Ship the fix</b>.</li>
+                <li>Run the same scenarios again. Every check should pass.</li>
+              </ol>
+            </div>
+          ) : (
+            <div>
+              <h2>Safe to ship</h2>
+              <span className="muted small">Every invoice, credit and access decision matched the billing rules, even with messy webhooks.</span>
+            </div>
+          )}
+          <div className="row" style={{ flexWrap: 'nowrap' }}>
+            <a className="button secondary" href={state.run.target} target="_blank" rel="noreferrer">Open {host} ↗</a>
+            <button className="primary" onClick={runAgain} disabled={restarting}>{restarting ? 'Starting…' : 'Run again'}</button>
+          </div>
+        </div>
+      )}
+
+      {runDone ? (
+        <>
+          <h2 className="section-label">Findings</h2>
+          {findings}
+          {hood}
+        </>
+      ) : (
+        <>
+          {hood}
+          {findings}
+        </>
+      )}
     </>
   )
 }
