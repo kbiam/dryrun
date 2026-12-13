@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3'
+import fs from 'node:fs'
 import path from 'node:path'
 
 export type Account = {
@@ -34,7 +35,9 @@ export type Result = {
 const globalForDb = globalThis as unknown as { dryrunDb?: Database.Database }
 
 function open() {
-  const db = new Database(process.env.DRYRUN_DB ?? path.join(process.cwd(), 'dryrun.db'))
+  const file = process.env.DRYRUN_DB ?? path.join(process.cwd(), 'dryrun.db')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const db = new Database(file)
   db.pragma('journal_mode = WAL')
   db.pragma('busy_timeout = 5000')
   db.exec(`

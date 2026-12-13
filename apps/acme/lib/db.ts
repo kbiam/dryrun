@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3'
+import fs from 'node:fs'
 import path from 'node:path'
 
 export type User = {
@@ -13,7 +14,9 @@ export type Mode = 'buggy' | 'fixed'
 const globalForDb = globalThis as unknown as { acmeDb?: Database.Database }
 
 function open() {
-  const db = new Database(path.join(process.cwd(), 'acme.db'))
+  const file = process.env.ACME_DB ?? path.join(process.cwd(), 'acme.db')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const db = new Database(file)
   db.pragma('journal_mode = WAL')
   db.exec(`
     create table if not exists users (
