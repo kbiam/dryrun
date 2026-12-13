@@ -5,7 +5,7 @@ import { db, getMode, type User } from '@/lib/db'
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const users = (db.prepare('select * from users order by rowid desc').all() as User[]).map((u) => ({
+  const users = (db.prepare('select * from users order by rowid desc limit 20').all() as User[]).map((u) => ({
     ...u,
     hasAccess: hasAccess(u.status),
   }))

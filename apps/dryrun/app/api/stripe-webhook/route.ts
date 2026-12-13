@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server'
 import type Stripe from 'stripe'
-import { grantWelcomeCredit } from '@/lib/billing'
+import { activateFromSession } from '@/lib/billing'
 import { db } from '@/lib/db'
 import { env } from '@/lib/env'
 import { billingStripe, customerOf } from '@/lib/stripe'
+
+const STATUS_BY_EVENT: Partial<Record<Stripe.Event.Type, string>> = {
+  'invoice.paid': 'active',
+  'invoice.payment_failed': 'locked',
+  'customer.subscription.deleted': 'canceled',
+}
 
 export async function POST(request: Request) {
   const payload = await request.text()
@@ -17,25 +23,16 @@ export async function POST(request: Request) {
   const firstDelivery = db.prepare('insert or ignore into processed_events (event_id) values (?)').run(event.id).changes === 1
   if (!firstDelivery) return NextResponse.json({ received: true, duplicate: true })
 
-  const setStatus = (status: string) =>
-    db.prepare('update accounts set status = ? where stripe_customer_id = ?').run(status, customerOf(event.data.object))
+  try {
+    if (event.type === 'checkout.session.completed') await activateFromSession(event.data.object)
 
-  switch (event.type) {
-    case 'checkout.session.completed': {
-      const session = event.data.object
-      const customerId = customerOf(session)!
-      db.prepare(
-        "update accounts set stripe_customer_id = ?, subscription_id = ?, status = 'active' where id = ?"
-      ).run(customerId, session.subscription as string, session.client_reference_id)
-      await grantWelcomeCredit(customerId).catch((error) => console.error('credit grant failed', error))
-      break
+    const status = STATUS_BY_EVENT[event.type]
+    if (status) {
+      db.prepare('update accounts set status = ? where stripe_customer_id = ?').run(status, customerOf(event.data.object))
     }
-    case 'invoice.paid':
-      setStatus('active')
-      break
-    case 'invoice.payment_failed':
-      setStatus('locked')
-      break
+  } catch (error) {
+    db.prepare('delete from processed_events where event_id = ?').run(event.id)
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 })
   }
 
   return NextResponse.json({ received: true })

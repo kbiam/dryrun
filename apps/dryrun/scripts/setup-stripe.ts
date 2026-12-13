@@ -17,6 +17,16 @@ async function setupTarget() {
       product_data: { name: 'Acme Pro' },
     })
   )
+  const coupons: Stripe.CouponCreateParams[] = [
+    { id: 'launch50_forever', name: 'Launch 50% (forever)', percent_off: 50, duration: 'forever' },
+    { id: 'launch50_3_months', name: 'Launch 50% (3 months)', percent_off: 50, duration: 'repeating', duration_in_months: 3 },
+  ]
+  for (const coupon of coupons) {
+    await stripe.coupons.retrieve(coupon.id!).catch(() => stripe.coupons.create(coupon))
+  }
+  const launch = await stripe.promotionCodes.list({ code: 'LAUNCH50', active: true, limit: 1 })
+  if (!launch.data[0]) await stripe.promotionCodes.create({ coupon: 'launch50_forever', code: 'LAUNCH50' })
+
   return { TARGET_PRICE_ID: price.id }
 }
 
@@ -63,8 +73,47 @@ async function setupDryRun() {
   return { DRYRUN_BASE_PRICE_ID: base.id, DRYRUN_METERED_PRICE_ID: metered.id }
 }
 
+async function setupPortal() {
+  const stripe = new Stripe(env('DRYRUN_STRIPE_SECRET_KEY'))
+  const configuration = await stripe.billingPortal.configurations.create({
+    business_profile: { headline: 'DryRun billing' },
+    features: {
+      invoice_history: { enabled: true },
+      payment_method_update: { enabled: true },
+      subscription_cancel: { enabled: true, mode: 'at_period_end' },
+    },
+  })
+  return { DRYRUN_PORTAL_CONFIG_ID: configuration.id }
+}
+
+async function ensureEndpoint(stripe: Stripe, url: string, events: Stripe.WebhookEndpointCreateParams.EnabledEvent[]) {
+  const existing = await stripe.webhookEndpoints.list({ limit: 100 })
+  if (existing.data.some((e) => e.url === url)) return 'already exists, keep the secret you saved'
+  const endpoint = await stripe.webhookEndpoints.create({ url, enabled_events: events })
+  return endpoint.secret!
+}
+
+async function setupWebhooks() {
+  const appUrl = env('APP_URL')
+  if (appUrl.includes('localhost')) return {}
+  return {
+    CHAOS_LISTEN_SECRET: await ensureEndpoint(new Stripe(env('TARGET_STRIPE_SECRET_KEY')), `${appUrl}/api/chaos`, ['*']),
+    DRYRUN_WEBHOOK_SECRET: await ensureEndpoint(new Stripe(env('DRYRUN_STRIPE_SECRET_KEY')), `${appUrl}/api/stripe-webhook`, [
+      'checkout.session.completed',
+      'invoice.paid',
+      'invoice.payment_failed',
+      'customer.subscription.deleted',
+    ]),
+  }
+}
+
 async function main() {
-  const values = { ...(await setupTarget()), ...(await setupDryRun()) }
+  const values = {
+    ...(await setupTarget()),
+    ...(await setupDryRun()),
+    ...(await setupPortal()),
+    ...(await setupWebhooks()),
+  }
   console.log('Add these to apps/dryrun/.env.local:\n')
   for (const [key, value] of Object.entries(values)) console.log(`${key}=${value}`)
 }

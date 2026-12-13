@@ -5,6 +5,8 @@ import { customerOf, targetStripe } from './stripe'
 
 type Rule = { mode: 'none' | 'duplicate' | 'reorder'; target_url: string }
 
+const SUBSCRIPTION_EVENTS = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted']
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function log(customerId: string, event: Stripe.Event, action: string) {
@@ -32,12 +34,8 @@ export async function forward(payload: string, signature: string) {
   const rule = customerId
     ? (db.prepare('select mode, target_url from chaos_rules where customer_id = ?').get(customerId) as Rule | undefined)
     : undefined
-  const targetUrl = rule?.target_url ?? process.env.TARGET_APP_URL
-  if (!targetUrl) return
-  if (!customerId || !rule) {
-    await deliver(targetUrl, payload)
-    return
-  }
+  if (!customerId || !rule) return
+  const targetUrl = rule.target_url
 
   if (rule.mode === 'duplicate') {
     const [a, b] = await Promise.all([deliver(targetUrl, payload), deliver(targetUrl, payload)])
@@ -45,7 +43,7 @@ export async function forward(payload: string, signature: string) {
     return
   }
 
-  if (rule.mode === 'reorder' && event.type.startsWith('customer.subscription.')) {
+  if (rule.mode === 'reorder' && SUBSCRIPTION_EVENTS.includes(event.type)) {
     const previous = db.prepare('select payload from chaos_last_sub_event where customer_id = ?').get(customerId) as
       | { payload: string }
       | undefined

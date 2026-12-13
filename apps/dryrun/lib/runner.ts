@@ -8,6 +8,8 @@ import { reportUsage } from './billing'
 
 const SETTLE_MS = Number(process.env.SETTLE_MS ?? 6000)
 const DAY = 86400
+const INVOICE_GRACE = 2 * 3600
+const TEST_ADDRESS = { line1: '510 Townsend St', city: 'San Francisco', state: 'CA', postal_code: '94103', country: 'US' }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
@@ -20,7 +22,7 @@ function stepTime(start: number, trialDays: number, step: number) {
 }
 
 async function waitForClock(stripe: Stripe, clockId: string) {
-  const deadline = Date.now() + 180_000
+  const deadline = Date.now() + 300_000
   while (Date.now() < deadline) {
     const clock = await stripe.testHelpers.testClocks.retrieve(clockId)
     if (clock.status === 'ready') return
@@ -30,15 +32,37 @@ async function waitForClock(stripe: Stripe, clockId: string) {
   throw new Error(`Test clock ${clockId} did not finish advancing`)
 }
 
+async function advanceClock(stripe: Stripe, clockId: string, frozenTime: number) {
+  await stripe.testHelpers.testClocks.advance(clockId, { frozen_time: frozenTime })
+  await waitForClock(stripe, clockId)
+}
+
+async function waitForPaymentAttempt(stripe: Stripe, customerId: string) {
+  const deadline = Date.now() + 90_000
+  while (Date.now() < deadline) {
+    const [latest] = (await stripe.invoices.list({ customer: customerId, limit: 1 })).data
+    if (latest && (latest.status === 'paid' || latest.attempt_count > 0)) return
+    await sleep(2000)
+  }
+}
+
 const insertResult = db.prepare(
   `insert into results (run_id, scenario, step, check_name, expected, actual, pass, detail)
    values (?, ?, ?, ?, ?, ?, ?, ?)`
 )
 
-function eventTrail(customerId: string) {
+const EVENTS_BY_CHECK: Record<string, string> = {
+  'Invoice amount': 'invoice.%',
+  'Paid invoices': 'invoice.%',
+  'Status in app': 'customer.subscription.%',
+  'Has access': 'customer.subscription.%',
+  Credits: 'invoice.paid',
+}
+
+function eventTrail(customerId: string, check: string) {
   const rows = db
-    .prepare('select event_id, type, action from chaos_log where customer_id = ? order by id desc limit 8')
-    .all(customerId) as { event_id: string; type: string; action: string }[]
+    .prepare('select event_id, type, action from chaos_log where customer_id = ? and type like ? order by id desc limit 6')
+    .all(customerId, EVENTS_BY_CHECK[check] ?? '%') as { event_id: string; type: string; action: string }[]
   return rows.reverse().map((r) => `${r.type} ${r.event_id}: ${r.action}`).join('\n')
 }
 
@@ -64,8 +88,14 @@ async function checkStep(run: Run, spec: Spec, scenario: Scenario, step: number,
   ]
 
   for (const [name, exp, act, pass] of checks) {
-    insertResult.run(run.id, scenario.name, step, name, exp, act, pass ? 1 : 0, pass ? null : eventTrail(customerId))
+    insertResult.run(run.id, scenario.name, step, name, exp, act, pass ? 1 : 0, pass ? null : eventTrail(customerId, name))
   }
+}
+
+async function promotionCodeId(stripe: Stripe, code: string) {
+  const codes = await stripe.promotionCodes.list({ code, active: true, limit: 1 })
+  if (!codes.data[0]) throw new Error(`Promotion code ${code} is not active in Stripe`)
+  return codes.data[0].id
 }
 
 async function runScenario(run: Run, spec: Spec, scenario: Scenario) {
@@ -76,6 +106,7 @@ async function runScenario(run: Run, spec: Spec, scenario: Scenario) {
   const customer = await stripe.customers.create({
     test_clock: clock.id,
     name: scenario.name,
+    address: TEST_ADDRESS,
     metadata: { dryrun_run: run.id },
   })
   db.prepare('insert or replace into chaos_rules (customer_id, mode, target_url) values (?, ?, ?)').run(
@@ -89,24 +120,41 @@ async function runScenario(run: Run, spec: Spec, scenario: Scenario) {
   await stripe.customers.update(customer.id, { invoice_settings: { default_payment_method: paymentMethod.id } })
   await stripe.subscriptions.create({
     customer: customer.id,
-    items: [{ price: env('TARGET_PRICE_ID') }],
+    items: [{ price: spec.plan.price_id ?? env('TARGET_PRICE_ID') }],
     trial_period_days: spec.plan.trial_days,
+    discounts: scenario.coupon ? [{ promotion_code: await promotionCodeId(stripe, spec.coupon!.code) }] : undefined,
   })
 
   await sleep(SETTLE_MS)
   await checkStep(run, spec, scenario, 0, customer.id)
 
   for (let step = 1; step <= scenario.months; step++) {
-    await stripe.testHelpers.testClocks.advance(clock.id, { frozen_time: stepTime(start, spec.plan.trial_days, step) })
-    await waitForClock(stripe, clock.id)
+    const target = stepTime(start, spec.plan.trial_days, step)
+    await advanceClock(stripe, clock.id, target)
+    await sleep(3000)
+    await advanceClock(stripe, clock.id, target + INVOICE_GRACE)
+    await waitForPaymentAttempt(stripe, customer.id)
     await sleep(SETTLE_MS)
     await checkStep(run, spec, scenario, step, customer.id)
+  }
+}
+
+async function deleteOldClocks() {
+  const stripe = targetStripe()
+  const cutoff = Math.floor(Date.now() / 1000) - 2 * 3600
+  for await (const clock of stripe.testHelpers.testClocks.list({ limit: 100 })) {
+    if (clock.created >= cutoff || clock.status === 'advancing') continue
+    for await (const customer of stripe.customers.list({ test_clock: clock.id, limit: 3 })) {
+      db.prepare('delete from chaos_rules where customer_id = ?').run(customer.id)
+    }
+    await stripe.testHelpers.testClocks.del(clock.id)
   }
 }
 
 export async function executeRun(runId: string) {
   const run = db.prepare('select * from runs where id = ?').get(runId) as Run
   const spec = parseSpec(run.spec)
+  await deleteOldClocks()
 
   await Promise.all(
     spec.scenarios.map((scenario) =>

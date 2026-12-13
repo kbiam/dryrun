@@ -5,6 +5,8 @@ const CREDITS_PER_INVOICE = Number(process.env.ACME_CREDITS_PER_INVOICE ?? 100)
 
 export const stripe = () => new Stripe(process.env.ACME_STRIPE_SECRET_KEY!)
 
+const SUBSCRIPTION_EVENTS = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted']
+
 const idOf = (value: string | { id: string } | null | undefined) => (typeof value === 'string' ? value : value?.id)
 
 function log(event: Stripe.Event, note: string) {
@@ -38,7 +40,7 @@ function applySubscription(event: Stripe.Event, subscription: Stripe.Subscriptio
 export async function handleEvent(event: Stripe.Event) {
   const fixed = getMode() === 'fixed'
   const object = event.data.object
-  const isSubscriptionEvent = event.type.startsWith('customer.subscription.')
+  const isSubscriptionEvent = SUBSCRIPTION_EVENTS.includes(event.type)
 
   const status = !isSubscriptionEvent
     ? undefined

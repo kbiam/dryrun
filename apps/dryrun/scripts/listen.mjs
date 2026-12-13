@@ -12,6 +12,6 @@ if (!target) {
 }
 
 console.log(`Put the whsec_… secret printed below into ${target.secret} in apps/dryrun/.env.local\n`)
-spawn('stripe', ['listen', '--api-key', process.env[target.key], '--forward-to', `localhost:3000${target.path}`], {
+spawn('stripe', ['listen', '--all-snapshot', '--api-key', process.env[target.key], '--forward-to', `localhost:3000${target.path}`], {
   stdio: 'inherit',
 })

@@ -29,19 +29,23 @@ export default function Admin() {
 
   return (
     <>
-      <div className="card" style={{ marginTop: 24 }}>
+      <div className="callout" style={{ marginBottom: 16 }}>
+        Acme is a sample SaaS that DryRun tests in the demo. It bills $20/month through Stripe and handles webhooks
+        the way many real apps do, bugs included.
+      </div>
+      <div className="card">
         <div className="row spread">
           <div>
             <h2>Webhook handler</h2>
             <span className="muted">
               {state.mode === 'buggy'
-                ? 'No event-id dedup, trusts event order, lets past_due users in.'
-                : 'Claims each event id once, re-reads the subscription from Stripe, only active and trialing get access.'}
+                ? 'No event-id dedup, trusts event order, lets past_due users in, and LAUNCH50 is set to forever in Stripe.'
+                : 'Claims each event id once, re-reads the subscription from Stripe, only active and trialing get access, LAUNCH50 lasts 3 months.'}
             </span>
           </div>
           <div className="row">
             <span className={`pill ${state.mode === 'buggy' ? 'fail' : 'pass'}`}>{state.mode === 'buggy' ? 'Buggy' : 'Fixed'}</span>
-            <button onClick={() => post('/api/mode', { mode: state.mode === 'buggy' ? 'fixed' : 'buggy' })}>
+            <button className="primary" onClick={() => post('/api/mode', { mode: state.mode === 'buggy' ? 'fixed' : 'buggy' })}>
               {state.mode === 'buggy' ? 'Ship the fix' : 'Back to buggy'}
             </button>
             <button className="secondary" onClick={() => post('/api/reset')}>Reset data</button>
@@ -51,6 +55,7 @@ export default function Admin() {
 
       <div className="card">
         <h2>Customers</h2>
+        <span className="muted small">Created by DryRun runs. Each one is a fake customer on its own Stripe test clock.</span>
         {state.users.length === 0 ? (
           <p className="muted">No customers yet. Start a DryRun run.</p>
         ) : (
@@ -74,6 +79,7 @@ export default function Admin() {
 
       <div className="card">
         <h2>Webhook log</h2>
+        <span className="muted small">What Acme did with each event it received.</span>
         <table style={{ marginTop: 12 }}>
           <tbody>
             {state.events.map((e) => (
